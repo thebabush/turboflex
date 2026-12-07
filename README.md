@@ -1,14 +1,33 @@
 # turboflex
 
-turboflex checks the dependencies a Rust workspace has against an architecture model you write.
-It follows reflexion models (Murphy, Notkin and Sullivan, 1995). A rustc driver reads each
-compiled crate's HIR and MIR and writes item-level dependency facts as JSONL, one file per
-compile unit: type uses, calls, impls, macros, globals, constructions and matches. `turboflex
-check` maps the facts onto the components declared in KDL model files and reports
-convergences (allowed and used), divergences (used, not allowed), absences (allowed, not used),
-unmapped entities and conflicts.
+An architecture linter for Rust. You say which modules may depend on which, and turboflex
+flags the code that doesn't.
 
 Status: experimental. The model language and the fact schema still change.
+
+**Example:**
+
+```kdl
+component "api"     { modules "app::api::**"; }
+component "core"    { modules "app::core::**"; }
+component "storage" { modules "app::storage::**"; }
+
+allow "api" -> "core"
+allow "core" -> "storage"
+allow "api" -> "storage"
+```
+
+turboflex compares the rules with the dependencies the code actually has and marks each edge:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://github.com/thebabush/turboflex/raw/assets/reflexion-dark.svg">
+  <img alt="api -> core and core -> storage converge, api -> storage is an absence, storage -> core is a divergence" src="https://github.com/thebabush/turboflex/raw/assets/reflexion-light.svg">
+</picture>
+
+- **convergence**: allowed and used.
+- **absence**: allowed, never used. `api` never touches `storage` directly.
+- **divergence**: used but not allowed. Something in `storage` calls into `core`. This is
+  the finding that fails the check.
 
 ## Install
 
@@ -123,3 +142,12 @@ both workspaces against the two repository models.
 Pushing a `v*` tag runs the same checks and publishes a GitHub Release with the Linux
 x86-64 CLI and its SHA-256 checksum. Install the driver from the tagged source using
 the instructions above. Its runtime depends on the pinned rustc toolchain.
+
+## Background
+
+turboflex follows reflexion models (Murphy, Notkin and Sullivan, 1995). A rustc driver reads each
+compiled crate's HIR and MIR and writes item-level dependency facts as JSONL, one file per
+compile unit: type uses, calls, impls, macros, globals, constructions and matches. `turboflex
+check` maps the facts onto the components declared in KDL model files and reports
+convergences (allowed and used), divergences (used, not allowed), absences (allowed, not used),
+unmapped entities and conflicts.
