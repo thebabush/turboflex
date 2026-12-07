@@ -21,7 +21,7 @@ turboflex compares the rules with the dependencies the code actually has and mar
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://github.com/thebabush/turboflex/raw/assets/reflexion-dark.svg">
-  <img alt="api -> core and core -> storage converge, api -> storage is an absence, storage -> core is a divergence" src="https://github.com/thebabush/turboflex/raw/assets/reflexion-light.svg">
+  <img alt="api uses core and core uses storage: convergences. api never uses storage: an absence. storage uses core, which is not allowed: a divergence." src="https://github.com/thebabush/turboflex/raw/assets/reflexion-light.svg">
 </picture>
 
 - **convergence**: allowed and used.
