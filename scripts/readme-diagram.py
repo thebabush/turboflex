@@ -20,7 +20,7 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.patheffects as pe
 import matplotlib.pyplot as plt
-from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
+from matplotlib.patches import FancyArrowPatch, FancyBboxPatch, Polygon
 
 # One data unit is drawn as this many pixels; sizes below are in data units
 PX = 80
@@ -29,6 +29,7 @@ BOX_H = 0.62
 LINE = 0.27
 LABEL_GAP = 0.15
 PAD = 32 / PX
+TIP_GAP = 5 / PX
 
 
 @dataclass
@@ -106,12 +107,18 @@ class Edge:
     mark: bool = False
 
 
-def arc_midpoint(e: Edge) -> tuple[float, float]:
-    """The point halfway along a matplotlib arc3 curve between the edge's ends."""
+def arc_control(e: Edge) -> tuple[float, float]:
+    """The control point matplotlib's arc3 connection uses for the edge's curve."""
     (x1, y1), (x2, y2) = e.start, e.end
     mx, my = (x1 + x2) / 2, (y1 + y2) / 2
-    cx, cy = mx + e.rad * (y2 - y1), my - e.rad * (x2 - x1)
-    return (mx + cx) / 2, (my + cy) / 2
+    return mx + e.rad * (y2 - y1), my - e.rad * (x2 - x1)
+
+
+def arc_midpoint(e: Edge) -> tuple[float, float]:
+    """The point halfway along the edge's curve."""
+    (x1, y1), (x2, y2) = e.start, e.end
+    cx, cy = arc_control(e)
+    return (x1 + 2 * cx + x2) / 4, (y1 + 2 * cy + y2) / 4
 
 
 def draw_component(ax: plt.Axes, c: Component, t: Theme) -> None:
@@ -130,22 +137,46 @@ def draw_component(ax: plt.Axes, c: Component, t: Theme) -> None:
     ax.text(c.x, c.y, c.name, ha='center', va='center', fontsize=15, family='monospace', color=t.ink, zorder=4)
 
 
+def head_size(k: Kind) -> tuple[float, float]:
+    """Arrowhead length and width in data units, growing with the edge's line width."""
+    return (9 + 2.4 * k.width) / PX, (6 + 2.4 * k.width) / PX
+
+
 def draw_edge(ax: plt.Axes, e: Edge, t: Theme) -> None:
     k = e.kind
     # Dash lengths in matplotlib scale with the line width; convert from pixels
     style = (0, tuple(d / k.width for d in k.dashes)) if k.dashes else '-'
+    # The shaft stops where the head begins; shrink is in points, and one data unit is PX * 0.72 points
     ax.add_patch(
         FancyArrowPatch(
             e.start,
             e.end,
             connectionstyle=f'arc3,rad={e.rad}',
-            arrowstyle='-|>,head_length=0.55,head_width=0.28',
-            mutation_scale=18,
+            arrowstyle='-',
             color=e.color,
             linestyle=style,
             linewidth=k.width,
-            shrinkA=4,
-            shrinkB=4,
+            capstyle='butt',
+            shrinkA=TIP_GAP * PX * 0.72,
+            shrinkB=(TIP_GAP + head_size(k)[0]) * PX * 0.72,
+            zorder=1,
+        )
+    )
+    # A solid head, drawn separately so a dashed edge never breaks it; thicker edges get bigger heads
+    head_len, head_w = head_size(k)
+    (ex, ey), (cx, cy) = e.end, arc_control(e)
+    dx, dy = ex - cx, ey - cy
+    norm = (dx * dx + dy * dy) ** 0.5
+    ux, uy = dx / norm, dy / norm
+    tip = (ex - ux * TIP_GAP, ey - uy * TIP_GAP)
+    base = (tip[0] - ux * head_len, tip[1] - uy * head_len)
+    half = head_w / 2
+    ax.add_patch(
+        Polygon(
+            [tip, (base[0] - uy * half, base[1] + ux * half), (base[0] + uy * half, base[1] - ux * half)],
+            closed=True,
+            facecolor=e.color,
+            edgecolor='none',
             zorder=1,
         )
     )
