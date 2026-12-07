@@ -213,6 +213,7 @@ def main() -> None:
     plt.rcParams['font.sans-serif'] = ['Helvetica Neue', 'Helvetica', 'Arial', 'DejaVu Sans']
     plt.rcParams['font.monospace'] = ['Menlo', 'DejaVu Sans Mono']
     plt.rcParams['svg.fonttype'] = 'path'
+    plt.rcParams['svg.hashsalt'] = 'turboflex'
 
     api = Component('api', 0.0)
     core = Component('core', 4.2)
@@ -282,7 +283,9 @@ def main() -> None:
     for c in (api, core, storage):
         draw_component(ax, c, t)
 
-    fig.savefig(out, transparent=True)
+    # No timestamp in SVGs, so regenerating an unchanged diagram gives identical bytes
+    metadata = {'Date': None} if out.endswith('.svg') else None
+    fig.savefig(out, transparent=True, metadata=metadata)
 
 
 if __name__ == '__main__':
